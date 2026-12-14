@@ -1,0 +1,47 @@
+export const INITIAL_CASH = 150000
+export const FRANCHISE_FEE = 20000
+export const RECIPE_RESEARCH_COST = 10000
+export const HIRE_COST = 2000
+export const INTERN_SALARY = 2000
+export const INTERN_HIRE_COST = 2000
+export const MARKETING_SETUP = 2500
+export const MARKETING_TIERS = { 300: 0.19, 800: 0.36, 1500: 0.48 }
+export const ROUTE_COST = 38
+export const CANCELLATION_LIMIT = 0.18
+export const MIN_PLATFORM_ORDERS = 100
+export const OVERTIME_RATE = 1
+export const OUTSOURCE = {
+  emergency: { price: 13, prep: 5, capacity: 250, quality: 0.62 },
+  longterm: { price: 11.1, prep: 4, capacity: 600, quality: 0.76 },
+}
+export const SUSPENSION_WEEKS = 2
+export const EXPIRED_FOOD_SICKNESS_PROBABILITY = 0.8
+export const EXPIRED_FOOD_LAWSUIT_PROBABILITY = 0.05
+export const EXPIRED_FOOD_LAWSUIT_COMPENSATION = 5000
+export const EXPIRED_FOOD_COMPENSATION_MULTIPLIER = 3
+export const B2B_REJECTION_PROBABILITY = 0.3
+export const B2B_COOLDOWN_WEEKS = 4
+export const DELEGATE_REVENUE_DROP_PROBABILITY = 0.2
+export const DELEGATE_MARKETING_RISE_PROBABILITY = 0.15
+export const BARGAIN_REJECTION_PROBABILITY = 0.4
+export const BARGAIN_DISCOUNT_RATE = 0.2
+export const DUAL_ROLE_WAGE_BONUS = 0.3
+export const DUAL_ROLE_EFFICIENCY_PENALTY = 0.15
+export const DUAL_ROLE_COMPLAINT_PROBABILITY = 0.2
+export const MOOD_RESIGN_THRESHOLD = 30
+export const INSPECTION_MONTHS = [6, 11]
+export const WHOLESALE_INSPECTION_FAIL_PROB = 0.3
+export const VICTORY_REVENUE_THRESHOLD = 500000
+export const VICTORY_BRAND_AWARENESS = 80
+export const VICTORY_STORE_COUNT = 3
+export const VICTORY_MONTHLY_REVENUE = 100000
+export const VICTORY_PATENTED_RECIPES = 3
+export const VICTORY_RECIPE_MIN_SCORE = 8
+
+export const ACQUISITION_COST = 500000
+export const ACQUISITION_WEEKS = 12
+export const BANKRUPTCY_LOAN_AMOUNT = 100000
+export const EXPANSION_LOAN_FEE = 4000
+export const EXPANSION_PROCEEDS = BANKRUPTCY_LOAN_AMOUNT - EXPANSION_LOAN_FEE
+export const BANKRUPTCY_LOAN_REPAY_WEEKS = 48
+export const MAX_BANKRUPTCIES = 3

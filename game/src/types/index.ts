@@ -81,6 +81,8 @@ export type InventoryItem = {
   type: IngredientType
   quantity: number
   remainingShelfLife: number
+  cost: number // remaining batch cost after discounts, in yuan
+  useExpired?: boolean
   channel: ProcurementChannel
 }
 
@@ -111,6 +113,7 @@ export type Employee = {
   isDualRole: boolean
   weekHired: number
   isIntern?: boolean
+  workload?: number
 }
 
 export type Candidate = {
@@ -122,14 +125,7 @@ export type Candidate = {
   skills: Skill
 }
 
-export type SauceType =
-  | 'soy_sauce'
-  | 'chili_oil'
-  | 'vinegar'
-  | 'sugar'
-  | 'garlic'
-  | 'sesame'
-  | 'cumin'
+export type SauceType = 'soy_sauce' | 'chili_oil' | 'vinegar' | 'sugar' | 'garlic' | 'sesame' | 'cumin'
 
 export type SauceLevel = 0 | 1 | 2 | 3
 
@@ -179,6 +175,8 @@ export type Platform = {
   extraMarketingCost: number
   marketingBoost?: number
   weekJoined?: number
+  marketingTier?: 300 | 800 | 1500
+  history?: { week: number; requested: number; cancelled: number }[]
 }
 
 export type PlatformActivity = {
@@ -199,6 +197,9 @@ export type PrivateDomain = {
   isDelegated: boolean
   delegatedEmployeeId: string | null
   strategy: PrivateDomainStrategy
+  acquired?: number
+  lost?: number
+  repeatRate?: number
 }
 
 export type B2BMerchantType =
@@ -227,6 +228,9 @@ export type B2BMerchant = {
   breachCount: number
   cooldownWeeksLeft: number
   currentWeekOrders: number
+  discovered?: boolean
+  contractEnd?: number
+  negotiated?: boolean
   grade: 'high' | 'medium' | 'low'
 }
 
@@ -260,6 +264,7 @@ export type Review = {
   channel: string
   canAppeal: boolean
   isAppealed: boolean
+  ratingLoss?: number
 }
 
 export type ExpiredFoodIncident = {
@@ -296,14 +301,7 @@ export type TutorialStep = {
 }
 
 export type WeekPhase =
-  | 'review'
-  | 'procurement'
-  | 'personnel'
-  | 'marketing'
-  | 'research'
-  | 'furniture'
-  | 'advance'
-  | 'production'
+  'review' | 'procurement' | 'personnel' | 'marketing' | 'research' | 'furniture' | 'advance' | 'production'
 
 export type GamePhase = 'story' | 'playing' | 'game_over' | 'victory'
 
@@ -314,6 +312,9 @@ export type ChannelSales = {
   predictedOrders?: number
   actualOrders?: number
   fulfilledOrders?: number
+  contribution?: number
+  outsourced?: number
+  products?: Record<string, number>
 }
 
 /** 本周各渠道的订单预测 */
@@ -338,6 +339,12 @@ export type ChannelOrderForecast = {
   skuDetails: SKUDetail[]
   /** 用户是否选择放弃该渠道 */
   isCancelled: boolean
+  minOrders: number
+  maxOrders: number
+  estimatedRevenue: number
+  margin: number
+  outsourced: number
+  baskets: Basket[]
   isOutsourced?: boolean
   outsourceType?: 'emergency' | 'longterm'
   outsourceWeeksLeft?: number
@@ -354,7 +361,93 @@ export type RevenueExpenseDetail = {
   amount: number
 }
 
+export type Quantities = Partial<Record<IngredientType, number>>
+export type Priority = 'contract' | 'profit' | 'platform' | 'brand' | 'custom'
+export type Outsource = 'emergency' | 'longterm'
+export type Basket = {
+  name: string
+  products: string[]
+  count: number
+  ingredients: Quantities
+  unitPrice: number
+  source?: string
+  merchBonus: number
+  arm?: 'a' | 'b'
+  gmv?: number
+  discount?: number
+}
+export type MerchantFulfillment = {
+  merchantId: string
+  requestedOrders: number
+  fulfilledOrders: number
+  cancelledOrders: number
+  unitPrice: number
+  revenue: number
+  breachPenalty: number
+  deliveryFee: number
+}
+export type Entry = {
+  week: number
+  item: string
+  kind:
+    | 'sale'
+    | 'expense'
+    | 'stock'
+    | 'consume'
+    | 'loss'
+    | 'invest'
+    | 'deposit'
+    | 'loan'
+    | 'accrue'
+    | 'pay'
+    | 'capital'
+  amount: number
+  cash: number
+}
+export type WeekAudit = {
+  openingCash: number
+  openingInventory: Quantities
+  purchases: Quantities
+  consumed: Quantities
+  wasted: Quantities
+}
 export type GameState = {
+  seed: number
+  actionIndex: number
+  goal: import('../config/edition').Goal
+  ops: import('../config/edition').Suite
+  acquiredBrand: boolean
+  acquiredBrandWeek: number | null
+  brandShare: number
+  difficulty: 'easy' | 'normal' | 'hard'
+  priority: Priority
+  customPriority: string[]
+  outsourcing: Record<string, Outsource>
+  pendingEmployees: Employee[]
+  merchantResults: MerchantFulfillment[]
+  ledger: Entry[]
+  fixedAssets: number
+  deposits: number
+  payables: number
+  capital: number
+  cashBase: number
+  audit: WeekAudit
+  lastAudit: WeekAudit | null
+  lastCompletedMonthRevenue: number
+  lastCompletedMonthExpenses: number
+  monthDemand: number
+  monthReviews: number
+  monthQuality: number
+  quality: number
+  lastMerchBonus: number
+  lastWeekNotes: string[]
+  endReason: string
+  lastTrial: RecipeScore | null
+  branchWeeks: number[]
+  lastPrivateSales: Record<string, number>
+  lastChickenSales: number
+  lastFoodIncident: ExpiredFoodIncident
+  mainPrice: number
   gameTime: GameTime
   absoluteWeek: number
   cash: number
@@ -397,7 +490,7 @@ export type GameState = {
   weekPhase: WeekPhase
   notifications: string[]
   channelOrderForecasts: ChannelOrderForecast[]
-  fulfilledOrders: Map<string, number>
+  fulfilledOrders: Record<string, number>
   lastMonthChickenRackSales: number
   platformOperationStaminaUsed: boolean
   privateDomainOperationStaminaUsed: boolean

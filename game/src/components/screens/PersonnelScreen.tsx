@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useGame } from '../../core/GameContext'
+import { useGame } from '../../core/useGame'
 import { fmtMoney } from '../../utils/format'
 import type { Position } from '../../types'
 import Button from '../ui/Button'
@@ -26,10 +26,10 @@ const SKILL_LABELS: Record<string, string> = {
 export default function PersonnelScreen() {
   const { state, dispatch } = useGame()
   const { employees, pendingHires, cash, stamina } = state
-  const regularEmployeeCount = employees.filter(e => !e.isIntern).length
+  const regularEmployeeCount = employees.length + state.pendingEmployees.length
   const atMaxStaff = regularEmployeeCount >= state.shop.maxStaff
   const [activeTab, setActiveTab] = useState<TabKey>('recruit')
-  const [fireTarget, setFireTarget] = useState<{id: string; name: string; salary: number} | null>(null)
+  const [fireTarget, setFireTarget] = useState<{ id: string; name: string; salary: number } | null>(null)
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'recruit', label: '招募新员工' },
@@ -41,9 +41,12 @@ export default function PersonnelScreen() {
   return (
     <div>
       <h2 className="screen-title">👥 店员管理</h2>
+      {state.ops.lean && (
+        <div className="card">老板每周用 3 体力负责收银，无需专职收银员。切回标准店时记得排班。</div>
+      )}
 
       <div className="tab-bar">
-        {tabs.map(tab => (
+        {tabs.map((tab) => (
           <div
             key={tab.key}
             className={`tab-item ${activeTab === tab.key ? 'active' : ''}`}
@@ -56,6 +59,15 @@ export default function PersonnelScreen() {
 
       {activeTab === 'recruit' && (
         <div>
+          <div className="card">
+            编制已占用 {regularEmployeeCount} / {state.shop.maxStaff} ·
+            实习生当周上岗，正式员工下周到岗后请分配岗位。
+            {state.pendingEmployees.map((e) => (
+              <p key={e.id}>
+                待到岗 {e.name} · 月薪 {e.salary} 元
+              </p>
+            ))}
+          </div>
           {pendingHires.length === 0 ? (
             <div className="card">
               <p className="text-gray text-sm mb-8">当前没有待确认的候选人</p>
@@ -70,34 +82,43 @@ export default function PersonnelScreen() {
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={cash < 2000 || stamina.current < 1}
+                disabled={cash < 2000 || stamina.current < 1 || atMaxStaff}
                 onClick={() => dispatch({ type: 'HIRE_INTERN' })}
               >
                 招募实习生（2000元+1体力）
               </Button>
             </div>
           ) : (
-            pendingHires.map(candidate => (
+            pendingHires.map((candidate) => (
               <div key={candidate.id} className="employee-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <span className="employee-name">{candidate.name}</span>
                     <span className="ml-8">
-                      <StatusBadge status="warning" text={`期望薪资 ${fmtMoney(candidate.expectedSalary)}元/月`} />
+                      <StatusBadge
+                        status="warning"
+                        text={`期望薪资 ${fmtMoney(candidate.expectedSalary)}元/月`}
+                      />
                     </span>
                   </div>
                 </div>
                 <div className="mt-8">
                   <div className="text-sm text-bold mb-8">已展示技能：</div>
                   {Object.entries(candidate.revealedSkills).map(([skill, value]) => (
-                    <div key={skill} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '12px', fontFamily: 'var(--pixel-font)', width: '50px' }}>{SKILL_LABELS[skill] ?? skill}</span>
+                    <div
+                      key={skill}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}
+                    >
+                      <span style={{ fontSize: '12px', fontFamily: 'var(--pixel-font)', width: '50px' }}>
+                        {SKILL_LABELS[skill] ?? skill}
+                      </span>
                       <ProgressBar value={value as number} max={10} color="gold" />
                     </div>
                   ))}
                   {candidate.hiddenSkills.length > 0 && (
                     <div className="text-gray text-sm mt-8">
-                      隐藏技能：{candidate.hiddenSkills.map(s => SKILL_LABELS[s] ?? s).join('、')}（入职后揭示）
+                      隐藏技能：{candidate.hiddenSkills.map((s) => SKILL_LABELS[s] ?? s).join('、')}
+                      （入职后揭示）
                     </div>
                   )}
                 </div>
@@ -105,14 +126,26 @@ export default function PersonnelScreen() {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => dispatch({ type: 'HIRE_EMPLOYEE', payload: { candidateId: candidate.id, bargain: false } })}
+                    disabled={atMaxStaff}
+                    onClick={() =>
+                      dispatch({
+                        type: 'HIRE_EMPLOYEE',
+                        payload: { candidateId: candidate.id, bargain: false },
+                      })
+                    }
                   >
                     原价雇佣（{fmtMoney(candidate.expectedSalary)}元/月）
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => dispatch({ type: 'HIRE_EMPLOYEE', payload: { candidateId: candidate.id, bargain: true } })}
+                    disabled={atMaxStaff}
+                    onClick={() =>
+                      dispatch({
+                        type: 'HIRE_EMPLOYEE',
+                        payload: { candidateId: candidate.id, bargain: true },
+                      })
+                    }
                   >
                     砍价雇佣（{fmtMoney(Math.round(candidate.expectedSalary * 0.8))}元/月，40%失败率）
                   </Button>
@@ -130,17 +163,31 @@ export default function PersonnelScreen() {
               <p className="text-gray text-sm">暂无员工</p>
             </div>
           ) : (
-            employees.map(emp => (
+            employees.map((emp) => (
               <div key={emp.id} className="employee-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="employee-name">{emp.name}{emp.isIntern ? '(实习生)' : ''}</span>
-                  <StatusBadge status={emp.position === 'none' ? 'warning' : 'success'} text={POSITION_LABELS[emp.position]} />
+                  <span className="employee-name">
+                    {emp.name}
+                    {emp.isIntern ? '(实习生)' : ''} · 上周负荷 {emp.workload ?? 0}%
+                  </span>
+                  <StatusBadge
+                    status={emp.position === 'none' ? 'warning' : 'success'}
+                    text={POSITION_LABELS[emp.position]}
+                  />
                 </div>
-                <div className="mt-8" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div
+                  className="mt-8"
+                  style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}
+                >
                   <div className="form-group" style={{ margin: 0, flex: 1, minWidth: '120px' }}>
                     <select
                       value={emp.position}
-                      onChange={e => dispatch({ type: 'ASSIGN_POSITION', payload: { employeeId: emp.id, position: e.target.value as Position } })}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'ASSIGN_POSITION',
+                          payload: { employeeId: emp.id, position: e.target.value as Position },
+                        })
+                      }
                     >
                       <option value="none">未分配</option>
                       <option value="cashier">收银</option>
@@ -160,7 +207,7 @@ export default function PersonnelScreen() {
                 </div>
                 {emp.isDualRole && (
                   <div className="text-sm text-red mt-8">
-                    ⚠️ 兼职效率降低15%，有20%概率收到客诉
+                    兼职支援收银，月薪增加 30%，效率降低 15%，20% 概率影响服务表现
                   </div>
                 )}
               </div>
@@ -176,10 +223,13 @@ export default function PersonnelScreen() {
               <p className="text-gray text-sm">暂无员工</p>
             </div>
           ) : (
-            employees.map(emp => (
+            employees.map((emp) => (
               <div key={emp.id} className="employee-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="employee-name">{emp.name}{emp.isIntern ? '(实习生)' : ''}</span>
+                  <span className="employee-name">
+                    {emp.name}
+                    {emp.isIntern ? '(实习生)' : ''} · 上周负荷 {emp.workload ?? 0}%
+                  </span>
                   <StatusBadge
                     status={emp.mood >= 70 ? 'success' : emp.mood >= 40 ? 'warning' : 'danger'}
                     text={`心情 ${emp.mood}`}
@@ -258,9 +308,12 @@ export default function PersonnelScreen() {
                 </tr>
               </thead>
               <tbody>
-                {employees.map(emp => (
+                {employees.map((emp) => (
                   <tr key={emp.id}>
-                    <td>{emp.name}{emp.isIntern ? '(实习生)' : ''}</td>
+                    <td>
+                      {emp.name}
+                      {emp.isIntern ? '(实习生)' : ''}
+                    </td>
                     <td>{POSITION_LABELS[emp.position]}</td>
                     <td>{emp.skills.speechcraft}</td>
                     <td>{emp.skills.patience}</td>
@@ -274,7 +327,7 @@ export default function PersonnelScreen() {
                         text={`${emp.mood}`}
                       />
                     </td>
-                    <td>{emp.isIntern ? '—' : (emp.isDualRole ? '✅' : '—')}</td>
+                    <td>{emp.isIntern ? '—' : emp.isDualRole ? '✅' : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -284,26 +337,58 @@ export default function PersonnelScreen() {
       )}
 
       {fireTarget && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 1000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.7)',
-        }}>
-          <div style={{
-            maxWidth: '360px', width: '100%', background: 'var(--color-cream, #fdf6e3)',
-            borderRadius: '12px', padding: '24px', textAlign: 'center',
-          }}>
-            <div style={{ fontFamily: 'var(--pixel-font)', fontSize: '16px', fontWeight: 'bold', color: 'var(--color-gold)', marginBottom: '16px' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.7)',
+          }}
+        >
+          <div
+            style={{
+              maxWidth: '360px',
+              width: '100%',
+              background: 'var(--color-cream, #fdf6e3)',
+              borderRadius: '12px',
+              padding: '24px',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                fontFamily: 'var(--pixel-font)',
+                fontSize: '16px',
+                fontWeight: 'bold',
+                color: 'var(--color-gold)',
+                marginBottom: '16px',
+              }}
+            >
               确认辞退
             </div>
-            <div style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px', lineHeight: '2', color: '#333', marginBottom: '16px' }}>
-              确认辞退{fireTarget.name}？<br/>需支付遣散费{fmtMoney(fireTarget.salary)}元
+            <div
+              style={{
+                fontFamily: 'var(--pixel-font)',
+                fontSize: '13px',
+                lineHeight: '2',
+                color: '#333',
+                marginBottom: '16px',
+              }}
+            >
+              确认辞退{fireTarget.name}？<br />
+              需支付遣散费{fmtMoney(fireTarget.salary)}元
             </div>
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-              <button className="btn btn-primary btn-sm" onClick={() => {
-                dispatch({ type: 'FIRE_EMPLOYEE', payload: { employeeId: fireTarget.id } })
-                setFireTarget(null)
-              }}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  dispatch({ type: 'FIRE_EMPLOYEE', payload: { employeeId: fireTarget.id } })
+                  setFireTarget(null)
+                }}
+              >
                 确认辞退
               </button>
               <button className="btn btn-secondary btn-sm" onClick={() => setFireTarget(null)}>

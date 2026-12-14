@@ -6,7 +6,5 @@ type StatusBadgeProps = {
 }
 
 export default function StatusBadge({ status, text }: StatusBadgeProps) {
-  return (
-    <span className={`status-badge ${status}`}>{text}</span>
-  )
+  return <span className={`status-badge ${status}`}>{text}</span>
 }

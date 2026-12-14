@@ -1,41 +1,42 @@
 import type { GameState } from '../types'
+import { restore, SAVE_VERSION } from './SaveMigration'
 
-const SAVE_KEY_PREFIX = 'chicken_rack_sim_save_'
-const MAX_SLOTS = 5
-
-export function saveGame(slot: number, state: GameState): void {
-  if (slot < 0 || slot >= MAX_SLOTS) return
+const prefix = 'chicken_rack_sim_save_'
+const slots = 5
+const valid = (slot: number) => Number.isInteger(slot) && slot >= 0 && slot < slots
+export function encode(state: GameState) {
+  return JSON.stringify({ version: SAVE_VERSION, state })
+}
+export function decode(json: string) {
+  return restore(JSON.parse(json))
+}
+export function saveGame(slot: number, state: GameState): boolean {
+  if (!valid(slot)) return false
   try {
-    const key = `${SAVE_KEY_PREFIX}${slot}`
-    const serialized = JSON.stringify(state)
-    localStorage.setItem(key, serialized)
+    const payload = encode(state)
+    decode(payload)
+    localStorage.setItem(prefix + slot, payload)
+    return true
   } catch {
-    console.error(`Failed to save game to slot ${slot}`)
+    return false
   }
 }
-
 export function loadGame(slot: number): GameState | null {
-  if (slot < 0 || slot >= MAX_SLOTS) return null
+  if (!valid(slot)) return null
   try {
-    const key = `${SAVE_KEY_PREFIX}${slot}`
-    const data = localStorage.getItem(key)
-    if (!data) return null
-    return JSON.parse(data) as GameState
+    const data = localStorage.getItem(prefix + slot)
+    return data ? decode(data) : null
   } catch {
     return null
   }
 }
-
-export function getSaveSlots(): (GameState | null)[] {
-  const slots: (GameState | null)[] = []
-  for (let i = 0; i < MAX_SLOTS; i++) {
-    slots.push(loadGame(i))
+export const getSaveSlots = () => Array.from({ length: slots }, (_, i) => loadGame(i))
+export function deleteSave(slot: number) {
+  if (!valid(slot)) return false
+  try {
+    localStorage.removeItem(prefix + slot)
+    return true
+  } catch {
+    return false
   }
-  return slots
-}
-
-export function deleteSave(slot: number): void {
-  if (slot < 0 || slot >= MAX_SLOTS) return
-  const key = `${SAVE_KEY_PREFIX}${slot}`
-  localStorage.removeItem(key)
 }

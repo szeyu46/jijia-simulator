@@ -14,7 +14,9 @@ export default function ProgressBar({ value, max, label, color = 'green' }: Prog
       {label && (
         <div className="progress-bar-label">
           <span>{label}</span>
-          <span>{value}/{max}</span>
+          <span>
+            {value}/{max}
+          </span>
         </div>
       )}
       <div className="progress-bar-track">

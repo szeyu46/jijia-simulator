@@ -11,7 +11,14 @@ type ButtonProps = {
   size?: 'sm' | 'default' | 'lg'
 }
 
-export default function Button({ variant = 'primary', disabled = false, onClick, children, className = '', size = 'default' }: ButtonProps) {
+export default function Button({
+  variant = 'primary',
+  disabled = false,
+  onClick,
+  children,
+  className = '',
+  size = 'default',
+}: ButtonProps) {
   const sizeClass = size === 'sm' ? 'btn-sm' : size === 'lg' ? 'btn-lg' : ''
   const disabledClass = disabled ? 'disabled' : ''
   return (

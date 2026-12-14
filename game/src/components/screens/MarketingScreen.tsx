@@ -1,20 +1,21 @@
-import { useGame } from '../../core/GameContext'
-import { MARKETING_INVESTMENT_PER_WEEK, EVENT_SCHEDULES } from '../../core/constants'
+import { useGame } from '../../core/useGame'
+import { EVENT_SCHEDULES } from '../../core/constants'
 import { fmtMoney } from '../../utils/format'
 import Button from '../ui/Button'
 import StatusBadge from '../ui/StatusBadge'
 
-const MAJOR_EVENT_TYPES = ['world_cup', 'euro_cup', 'lol_worlds']
+import Campaign from './Campaign'
+import { canWatch, eventImpact, inSeason } from '../../systems/MarketingSystem'
 
 export default function MarketingScreen() {
   const { state, dispatch } = useGame()
   const { marketingEvents, stamina, platforms, lastWeekEventMerchSold } = state
 
-  const canPlan = stamina.current >= 1
-  const activeEvents = marketingEvents.filter(e => e.isActive)
-  const hasMajorEvent = activeEvents.some(e => MAJOR_EVENT_TYPES.includes(e.type))
-  const bonusMultiplier = hasMajorEvent ? 15 : 5
-  const lastWeekBonus = lastWeekEventMerchSold * bonusMultiplier
+  const canPlan = stamina.current >= 1 && marketingEvents.some((e) => !e.isActive && inSeason(state, e.type))
+  const activeEvents = marketingEvents.filter((e) => e.isActive)
+  const bonusMultiplier = eventImpact(state).merch
+  const hasMajorEvent = bonusMultiplier === 5
+  const lastWeekBonus = state.lastMerchBonus
 
   return (
     <div>
@@ -23,21 +24,18 @@ export default function MarketingScreen() {
       <div className="card mb-12">
         <div className="card-title">策划营销</div>
         <div className="cost-hint mb-8">
-          消耗体力：<span className="cost-value">1点</span>
+          在有效赛期内持续生效。电视或投影仪可开启观赛，到店需求提升 35% 或 80%。消耗体力{' '}
+          <span className="cost-value">1点</span>
         </div>
-        <Button
-          variant="primary"
-          disabled={!canPlan}
-          onClick={() => dispatch({ type: 'PLAN_MARKETING' })}
-        >
-          策划下周营销
+        <Button variant="primary" disabled={!canPlan} onClick={() => dispatch({ type: 'PLAN_MARKETING' })}>
+          激活本周可用赛事
         </Button>
       </div>
 
       {activeEvents.length > 0 && (
         <div className="card mb-12">
           <div className="card-title">当前活动</div>
-          {activeEvents.map(event => (
+          {activeEvents.map((event) => (
             <div key={event.type} className="employee-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="employee-name">{event.name}</span>
@@ -50,27 +48,43 @@ export default function MarketingScreen() {
                   >
                     终止营销
                   </Button>
-                  {['world_cup', 'euro_cup', 'lol_worlds', 'champions_league'].includes(event.type) && (
+                  {canWatch(state) && (
                     <Button
-                      variant={state.watchPartyActive && state.watchPartyEvent === event.type ? 'danger' : 'secondary'}
+                      variant={
+                        state.watchPartyActive && state.watchPartyEvent === event.type
+                          ? 'danger'
+                          : 'secondary'
+                      }
                       size="sm"
-                      onClick={() => dispatch({ type: 'TOGGLE_WATCH_PARTY', payload: { eventType: event.type } })}
+                      onClick={() =>
+                        dispatch({ type: 'TOGGLE_WATCH_PARTY', payload: { eventType: event.type } })
+                      }
                     >
-                      {state.watchPartyActive && state.watchPartyEvent === event.type ? '关闭观赛' : '到店观赛'}
+                      {state.watchPartyActive && state.watchPartyEvent === event.type
+                        ? '关闭观赛'
+                        : '到店观赛'}
                     </Button>
                   )}
                 </div>
               </div>
             </div>
           ))}
-          <div style={{ marginTop: '8px', padding: '8px', background: 'var(--color-gray-100, #f5f5f5)', borderRadius: '4px', fontSize: '13px' }}>
+          <div
+            style={{
+              marginTop: '8px',
+              padding: '8px',
+              background: 'var(--color-gray-100, #f5f5f5)',
+              borderRadius: '4px',
+              fontSize: '13px',
+            }}
+          >
             <div style={{ marginBottom: '4px' }}>
               <strong>活动营销增益公式：</strong>
               售出活动周边 × {bonusMultiplier}元
               {hasMajorEvent && <span style={{ color: 'var(--color-danger, #e53e3e)' }}>（大赛加成）</span>}
             </div>
             <div style={{ color: 'var(--color-gray-500, #999)', fontSize: '12px' }}>
-              需在采购中购买「活动周边」才能触发增益
+              自营活动套餐需采购周边，补贴已包含在订单营收内。
             </div>
           </div>
         </div>
@@ -79,17 +93,53 @@ export default function MarketingScreen() {
       {lastWeekEventMerchSold > 0 && (
         <div className="card mb-12">
           <div className="card-title">上周活动营销收益</div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '6px 0',
+            }}
+          >
             <span style={{ fontSize: '13px' }}>售出活动周边</span>
-            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>×{lastWeekEventMerchSold}</span>
+            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>
+              ×{lastWeekEventMerchSold}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
-            <span style={{ fontSize: '13px' }}>增益倍率</span>
-            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>×{bonusMultiplier}</span>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '6px 0',
+            }}
+          >
+            <span style={{ fontSize: '13px' }}>单份补贴</span>
+            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>
+              {lastWeekBonus / lastWeekEventMerchSold} 元
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--color-gray-200)', marginTop: '4px', paddingTop: '8px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '6px 0',
+              borderTop: '1px solid var(--color-gray-200)',
+              marginTop: '4px',
+              paddingTop: '8px',
+            }}
+          >
             <span style={{ fontSize: '13px', fontWeight: 'bold' }}>额外收入</span>
-            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '14px', color: 'var(--color-success, #38a169)' }}>+{fmtMoney(lastWeekBonus)}元</span>
+            <span
+              style={{
+                fontFamily: 'var(--pixel-font)',
+                fontSize: '14px',
+                color: 'var(--color-success, #38a169)',
+              }}
+            >
+              +{fmtMoney(lastWeekBonus)}元
+            </span>
           </div>
         </div>
       )}
@@ -106,14 +156,24 @@ export default function MarketingScreen() {
             </tr>
           </thead>
           <tbody>
-            {EVENT_SCHEDULES.map(event => {
-              const effectLabel = event.effect === 'massive' ? '爆发' : event.effect === 'peak' ? '高峰' : '稳定'
-              const effectStatus = event.effect === 'massive' ? 'danger' : event.effect === 'peak' ? 'warning' : 'normal'
+            {EVENT_SCHEDULES.map((event) => {
+              const effectLabel =
+                event.effect === 'massive' ? '爆发' : event.effect === 'peak' ? '高峰' : '稳定'
+              const effectStatus =
+                event.effect === 'massive' ? 'danger' : event.effect === 'peak' ? 'warning' : 'normal'
               const monthStr = event.periodMonths ? `${event.periodMonths.join('、')}月` : '-'
               return (
                 <tr key={event.type}>
                   <td>{event.name}</td>
-                  <td>{monthStr}</td>
+                  <td>
+                    {monthStr}
+                    {event.specificWeek ? '第' + event.specificWeek + '周' : ''}
+                    {event.periodYears === 4
+                      ? event.type === 'world_cup'
+                        ? ' · 第1年起每4年'
+                        : ' · 第3年起每4年'
+                      : ''}
+                  </td>
                   <td>每周{event.frequencyPerWeek}次</td>
                   <td>
                     <StatusBadge status={effectStatus} text={effectLabel} />
@@ -127,24 +187,24 @@ export default function MarketingScreen() {
 
       <div className="card">
         <div className="card-title">平台投放</div>
-        {platforms.filter(p => p.isJoined).map(platform => (
-          <div key={platform.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--color-gray-200)' }}>
-            <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>{platform.name}</span>
-            <div className="inline-flex">
-              <span className="text-sm text-gray mr-8">
-                {platform.marketingActive ? `投放中（${fmtMoney(MARKETING_INVESTMENT_PER_WEEK)}元/周）` : '未投放'}
-              </span>
-              <Button
-                variant={platform.marketingActive ? 'danger' : 'secondary'}
-                size="sm"
-                onClick={() => dispatch({ type: 'TOGGLE_PLATFORM_MARKETING', payload: { platformId: platform.id } })}
-              >
-                {platform.marketingActive ? '停止投放' : '开始投放'}
-              </Button>
+        {platforms
+          .filter((p) => p.isJoined)
+          .map((platform) => (
+            <div
+              key={platform.id}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '6px 0',
+                borderBottom: '1px solid var(--color-gray-200)',
+              }}
+            >
+              <span style={{ fontFamily: 'var(--pixel-font)', fontSize: '13px' }}>{platform.name}</span>
+              <Campaign p={platform} />
             </div>
-          </div>
-        ))}
-        {platforms.filter(p => p.isJoined).length === 0 && (
+          ))}
+        {platforms.filter((p) => p.isJoined).length === 0 && (
           <p className="text-gray text-sm">请先入驻外卖平台</p>
         )}
       </div>

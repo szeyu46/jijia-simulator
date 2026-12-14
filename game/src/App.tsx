@@ -1,4 +1,5 @@
-import { GameProvider, useGame } from './core/GameContext'
+import { useGame } from './core/useGame'
+import { GameProvider } from './core/GameContext'
 import StoryScreen from './components/screens/StoryScreen'
 import MainGameScreen from './components/screens/MainGameScreen'
 import GameOverlay from './components/screens/GameOverlay'

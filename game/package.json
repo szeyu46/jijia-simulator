@@ -1,17 +1,26 @@
 {
   "name": "game",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "simulate": "node --import tsx scripts/simulate.ts",
+    "check": "tsc -b && tsc -p tsconfig.tests.json",
+    "postbuild": "node -e \"require('node:fs').copyFileSync('dist/index.html', '../index.html')\"",
+    "summary": "node scripts/summary.mjs",
+    "openings": "node --import tsx scripts/openings.ts",
+    "routes": "node --import tsx scripts/routes.ts",
+    "scenarios": "node --import tsx scripts/check-scenarios.ts"
   },
   "dependencies": {
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -23,6 +32,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12",

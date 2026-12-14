@@ -1,8 +1,7 @@
-import { useGame } from '../../core/GameContext'
-import { CANCELLED_ORDER_THRESHOLD } from '../../core/constants'
+import { useGame } from '../../core/useGame'
+import { SKU_CONFIG_MAP } from '../../core/constants'
 import { fmtMoney } from '../../utils/format'
 import Button from '../ui/Button'
-import ProgressBar from '../ui/ProgressBar'
 
 const CHANNEL_DISPLAY_NAMES: Record<string, string> = {
   b2b: 'B端供货',
@@ -17,7 +16,7 @@ export default function OrderScreen() {
   const { state, dispatch } = useGame()
   const { lastWeekSales, reviews, cancelledOrdersByChannel, stamina } = state
 
-  const appealableReviews = reviews.filter(r => !r.isPositive && r.canAppeal && !r.isAppealed)
+  const appealableReviews = reviews.filter((r) => !r.isPositive && r.canAppeal && !r.isAppealed)
 
   return (
     <div>
@@ -32,7 +31,11 @@ export default function OrderScreen() {
             <thead>
               <tr>
                 <th>渠道</th>
-                <th>订单数</th>
+                <th>预测</th>
+                <th>实需</th>
+                <th>完成</th>
+                <th>外包</th>
+                <th>贡献</th>
                 <th>营收</th>
               </tr>
             </thead>
@@ -40,7 +43,11 @@ export default function OrderScreen() {
               {lastWeekSales.map((sale, i) => (
                 <tr key={i}>
                   <td>{CHANNEL_DISPLAY_NAMES[sale.channel] ?? sale.channel}</td>
-                  <td>{sale.fulfilledOrders}份</td>
+                  <td>{sale.predictedOrders}</td>
+                  <td>{sale.actualOrders}</td>
+                  <td>{sale.fulfilledOrders}</td>
+                  <td>{sale.outsourced || 0}</td>
+                  <td>{sale.contribution == null ? '—' : fmtMoney(sale.contribution) + '元'}</td>
                   <td>{fmtMoney(sale.revenue)}元</td>
                 </tr>
               ))}
@@ -50,29 +57,23 @@ export default function OrderScreen() {
       </div>
 
       <div className="card">
-        <div className="card-title">取消订单警告</div>
-        {Object.keys(cancelledOrdersByChannel).length === 0 ? (
-          <p className="text-gray text-sm">暂无取消订单</p>
-        ) : (
-          Object.entries(cancelledOrdersByChannel).map(([channel, count]) => (
-            <div key={channel} style={{ marginBottom: '8px' }}>
-              <div style={{ fontFamily: 'var(--pixel-font)', fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{CHANNEL_DISPLAY_NAMES[channel] ?? channel}</span>
-                <span className={count >= CANCELLED_ORDER_THRESHOLD * 0.8 ? 'text-red text-bold' : ''}>{count}/{CANCELLED_ORDER_THRESHOLD}</span>
-              </div>
-              <ProgressBar
-                value={count}
-                max={CANCELLED_ORDER_THRESHOLD}
-                color={count >= CANCELLED_ORDER_THRESHOLD * 0.8 ? 'red' : 'orange'}
-              />
-              {count >= CANCELLED_ORDER_THRESHOLD * 0.8 && (
-                <div className="text-red text-sm">⚠️ 即将达到暂停阈值！</div>
-              )}
-            </div>
-          ))
-        )}
+        <div className="card-title">上周取消与实售商品</div>
+        <p className="text-sm">
+          贡献已扣原料、制作水电、配送、加班、外包、托管促销、达人探店和合同违约金。房租、工资、平台投放及报损见周报。
+        </p>
+        {lastWeekSales.map((r) => (
+          <details key={r.channel}>
+            <summary>
+              {CHANNEL_DISPLAY_NAMES[r.channel]} · 取消 {cancelledOrdersByChannel[r.channel] || 0} 单
+            </summary>
+            <p>
+              {Object.entries(r.products ?? {})
+                .map(([id, q]) => (SKU_CONFIG_MAP.get(id)?.name || id) + ' × ' + q)
+                .join('、') || '暂无实售商品'}
+            </p>
+          </details>
+        ))}
       </div>
-
       <div className="card">
         <div className="card-title">差评申诉</div>
         {appealableReviews.length === 0 ? (
@@ -113,7 +114,9 @@ export default function OrderScreen() {
                           variant="secondary"
                           size="sm"
                           disabled={stamina.current < 1}
-                          onClick={() => dispatch({ type: 'APPEAL_REVIEW', payload: { reviewIndex: originalIndex } })}
+                          onClick={() =>
+                            dispatch({ type: 'APPEAL_REVIEW', payload: { reviewIndex: originalIndex } })
+                          }
                         >
                           申诉（1体力）
                         </Button>
